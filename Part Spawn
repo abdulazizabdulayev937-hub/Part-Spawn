@@ -1,0 +1,202 @@
+local players = game:GetService("Players")
+local player = players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+local screenGui = Instance.new("ScreenGui", playerGui)
+screenGui.Name = "SpawnPartGui"
+screenGui.ResetOnSpawn = false
+
+-- 1-Tugma: Spawn Part
+local btn = Instance.new("TextButton", screenGui)
+btn.Size = UDim2.new(0, 160, 0, 45)
+btn.Position = UDim2.new(0.02, 0, 0.23, 0)
+btn.Text = "SPAWN PART: OFF"
+btn.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+btn.TextColor3 = Color3.new(1, 1, 1)
+btn.Font = Enum.Font.GothamBold
+Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 10)
+
+-- 2-Tugma: Lift
+local liftBtn = Instance.new("TextButton", screenGui)
+liftBtn.Size = UDim2.new(0, 160, 0, 45)
+liftBtn.Position = UDim2.new(0.02, 0, 0.31, 0)
+liftBtn.Text = "LIFT: OFF"
+liftBtn.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+liftBtn.TextColor3 = Color3.new(1, 1, 1)
+liftBtn.Font = Enum.Font.GothamBold
+Instance.new("UICorner", liftBtn).CornerRadius = UDim.new(0, 10)
+
+player:SetAttribute("HasSpawnGui", true)
+
+local function updateTagForCharacter(targetPlayer, character)
+    local head = character:FindFirstChild("Head")
+    if not head then return end
+
+    if head:FindFirstChild("StatusTag") then
+        head.StatusTag:Destroy()
+    end
+
+    local billboard = Instance.new("BillboardGui")
+    billboard.Name = "StatusTag"
+    billboard.Size = UDim2.new(0, 120, 0, 50)
+    billboard.StudsOffset = Vector3.new(0, 2.5, 0)
+    billboard.AlwaysOnTop = true
+    billboard.Parent = head
+
+    local frame = Instance.new("Frame", billboard)
+    frame.Size = UDim2.new(1, 0, 1, 0)
+    frame.BackgroundTransparency = 1
+
+    local avatarImg = Instance.new("ImageLabel", frame)
+    avatarImg.Size = UDim2.new(0, 35, 0, 35)
+    avatarImg.Position = UDim2.new(0, 0, 0, 7)
+    avatarImg.BackgroundTransparency = 1
+    
+    local success, content = pcall(function()
+        return players:GetUserThumbnailAsync(targetPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size42x42)
+    end)
+    if success then
+        avatarImg.Image = content
+    end
+
+    local textLabel = Instance.new("TextLabel", frame)
+    textLabel.Size = UDim2.new(1, -38, 1, 0)
+    textLabel.Position = UDim2.new(0, 38, 0, 0)
+    textLabel.BackgroundTransparency = 1
+    textLabel.TextScaled = true
+    textLabel.Font = Enum.Font.GothamBold
+
+    local hasGui = targetPlayer:GetAttribute("HasSpawnGui") == true
+
+    if hasGui then
+        textLabel.Text = targetPlayer.Name .. "\nGood Boy"
+        textLabel.TextColor3 = Color3.fromRGB(0, 255, 0)
+    else
+        textLabel.Text = targetPlayer.Name .. "\nBad Boy"
+        textLabel.TextColor3 = Color3.fromRGB(255, 0, 0)
+    end
+end
+
+for _, p in ipairs(players:GetPlayers()) do
+    p:GetAttributeChangedSignal("HasSpawnGui"):Connect(function()
+        if p.Character then
+            updateTagForCharacter(p, p.Character)
+        end
+    end)
+    p.CharacterAdded:Connect(function(char)
+        task.wait(1)
+        updateTagForCharacter(p, char)
+    end)
+    if p.Character then
+        updateTagForCharacter(p, p.Character)
+    end
+end
+
+players.PlayerAdded:Connect(function(p)
+    p:GetAttributeChangedSignal("HasSpawnGui"):Connect(function()
+        if p.Character then
+            updateTagForCharacter(p, p.Character)
+        end
+    end)
+    p.CharacterAdded:Connect(function(char)
+        task.wait(1)
+        updateTagForCharacter(p, char)
+    end)
+end)
+
+-- Spawn Part mantig'i
+local isSpawning = false
+
+btn.MouseButton1Click:Connect(function()
+    isSpawning = not isSpawning
+    btn.Text = isSpawning and "SPAWN PART: ON" or "SPAWN PART: OFF"
+    btn.BackgroundColor3 = isSpawning and Color3.fromRGB(0, 200, 0) or Color3.fromRGB(200, 0, 0)
+    
+    task.spawn(function()
+        while isSpawning do
+            local char = player.Character
+            if char and char:FindFirstChild("HumanoidRootPart") and char:FindFirstChild("Humanoid") then
+                local rootPart = char.HumanoidRootPart
+                local hipHeight = char.Humanoid.HipHeight
+                if hipHeight == 0 then hipHeight = 2 end
+                
+                local p = Instance.new("Part", workspace)
+                p.Size = Vector3.new(10, 0.1, 10)
+                p.Position = rootPart.Position - Vector3.new(0, hipHeight + 1.5, 0)
+                p.Anchored = true
+                game.Debris:AddItem(p, 4)
+            end
+            task.wait(0.25)
+        end
+    end)
+end)
+
+-- Lift Tugmasi (Odam bilan birga yuradi va o'zi yuqoriga/pastga ko'tarilib tushadi)
+local isLiftActive = false
+local currentLift = nil
+
+liftBtn.MouseButton1Click:Connect(function()
+    isLiftActive = not isLiftActive
+    liftBtn.Text = isLiftActive and "LIFT: ON" or "LIFT: OFF"
+    liftBtn.BackgroundColor3 = isLiftActive and Color3.fromRGB(0, 200, 0) or Color3.fromRGB(200, 0, 0)
+    
+    if isLiftActive then
+        local char = player.Character
+        local startY = 0.5
+        if char and char:FindFirstChild("HumanoidRootPart") and char:FindFirstChild("Humanoid") then
+            local hipHeight = char.Humanoid.HipHeight
+            if hipHeight == 0 then hipHeight = 2 end
+            startY = char.HumanoidRootPart.Position.Y - hipHeight - 1.5
+        end
+
+        local liftPart = Instance.new("Part")
+        liftPart.Name = "WorkingLift"
+        liftPart.Size = Vector3.new(10, 0.1, 10)
+        liftPart.Anchored = true
+        liftPart.BrickColor = BrickColor.new("Medium stone grey")
+        liftPart.Material = Enum.Material.SmoothPlastic
+        liftPart.Parent = workspace
+        currentLift = liftPart
+
+        -- Liftning o'zining balandlik mantig'i (Tween orqali tepaga-pastga yuradi)
+        local tweenService = game:GetService("TweenService")
+        local tweenInfo = TweenInfo.new(4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
+        
+        -- Boshlang'ich pozitsiyadan 30 stud yuqoriga qarab tween ishga tushadi
+        local basePos = Vector3.new(0, startY, 0)
+        liftPart.Position = basePos
+        
+        -- Bu yerda faqat balandlik (Y) o'zgaradi, lekin X va Z o'yinchi ortidan ergashadi
+        task.spawn(function()
+            local goingUp = true
+            local currentY = startY
+            local targetY = startY + 30
+            
+            while isLiftActive and currentLift and currentLift.Parent do
+                local c = player.Character
+                local posX, posZ = 0, 0
+                if c and c:FindFirstChild("HumanoidRootPart") then
+                    posX = c.HumanoidRootPart.Position.X
+                    posZ = c.HumanoidRootPart.Position.Z
+                end
+                
+                -- Lift sekin asta yuqoriga yoki pastga qarab harakatlanadi
+                if goingUp then
+                    currentY = currentY + 0.15
+                    if currentY >= targetY then goingUp = false end
+                else
+                    currentY = currentY - 0.15
+                    if currentY <= startY then goingUp = true end
+                end
+                
+                currentLift.Position = Vector3.new(posX, currentY, posZ)
+                task.wait(0.03)
+            end
+        end)
+    else
+        if currentLift then
+            currentLift:Destroy()
+            currentLift = nil
+        end
+    end
+end)
